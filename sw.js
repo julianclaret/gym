@@ -1,6 +1,6 @@
 // Carnet de volume : fonctionne hors connexion.
 // Change VERSION à chaque mise à jour de index.html pour que le téléphone récupère la nouvelle version.
-const VERSION = "volume-en-v7";
+const VERSION = "volume-en-v8";
 const FILES = ["./", "./index.html", "./app.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./apple-touch-icon.png"];
 
 self.addEventListener("install", e => {
