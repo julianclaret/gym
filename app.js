@@ -37,7 +37,7 @@ function valid(o){return o&&Array.isArray(o.muscles)&&Array.isArray(o.ex)&&Array
 function clean(o){
   const muscles=o.muscles.filter(m=>m&&m.id&&m.name).map(m=>({id:String(m.id),name:String(m.name).slice(0,60),min:Math.max(0,+m.min||0),max:Math.max(0,+m.max||0),custom:!!m.custom}));
   const mid=new Set(muscles.map(m=>m.id));
-  const ex=o.ex.filter(e=>e&&e.id&&e.name).map(e=>{const m={};for(const [k,c] of Object.entries(e.m||{}))if(mid.has(k))m[k]=+c===.5?.5:1;return{id:String(e.id),name:String(e.name).slice(0,80),m,rest:e.rest==null?REST0:clamp(Math.round(+e.rest)||0,0,600)}});
+  const ex=o.ex.filter(e=>e&&e.id&&e.name).map(e=>{const m={};for(const [k,c] of Object.entries(e.m||{}))if(mid.has(k))m[k]=+c===.5?.5:1;return{id:String(e.id),name:String(e.name).slice(0,80),m,rest:e.rest==null?REST0:clamp(Math.round(+e.rest)||0,0,600),...(e.eq?{eq:String(e.eq).slice(0,30)}:{})}});
   const eid=new Set(ex.map(e=>e.id));
   const sessions=o.sessions.filter(s=>s&&s.id).map(s=>({id:String(s.id),name:String(s.name||_("Séance")).slice(0,60),items:(s.items||[]).filter(i=>eid.has(i.ex)).map(i=>{const o={ex:i.ex,sets:clamp(Math.round(+i.sets)||1,1,50)};if(i.link)o.link=true;if(i.grest!=null)o.grest=clamp(Math.round(+i.grest)||0,0,600);if(i.gtrans!=null)o.gtrans=clamp(Math.round(+i.gtrans)||0,0,240);return o})}));
   const sid=new Set(sessions.map(s=>s.id));
@@ -181,7 +181,7 @@ function effTheme(){if(S.theme)return S.theme;const v=document.documentElement.d
 function applyTheme(){const r=document.documentElement;if(S.theme)r.dataset.mode=S.theme;else delete r.dataset.mode;const m=document.querySelector('meta[name=theme-color]');if(m)m.content=effTheme()==="dark"?"#101113":"#f4f5f7"}
 if(mq&&mq.addEventListener)mq.addEventListener("change",()=>{if(!S.theme)render()});
 const themeBtn=()=>{const d=effTheme()==="dark";return `<button class="tm" data-act="theme" aria-label="${d?_("Passer en mode clair"):_("Passer en mode sombre")}" title="${d?_("Mode clair"):_("Mode sombre")}">${d?SUN:MOON}</button>`};
-const ph=(title,extra="")=>`<div class="ph"><h1>${title}</h1><div class="acts">${extra}${themeBtn()}</div></div>`;
+const ph=(title,extra="",noGear=false)=>`<div class="ph"><h1>${title}</h1><div class="acts">${extra}${noGear?"":`<button class="tm" data-act="gear" aria-label="Settings" title="Settings">${GEAR}</button>`}${themeBtn()}</div></div>`;
 
 function vWk(){
   const v=volWeek(),d=selDay,list=S.week[d];
@@ -197,7 +197,7 @@ function vWk(){
     ${S.sessions.length?`<select data-act="dayAdd" data-d="${d}" aria-label="${esc(_("Ajouter une séance le {d}",{d:DAYS[d]}))}" style="margin-top:8px"><option value="">${_("+ Ajouter une séance")}</option>${opts}</select>`:`<p class="empty">${_("Crée d'abord une séance dans l'onglet")} <a href="#seances">${_("Séances")}</a>.</p>`}
   </section>
   <section class="blk">
-    <div class="bh"><h2>${_("Séries par muscle")}</h2><a href="#exercices" data-act="toMus" class="sm">${_("Objectifs")}</a></div>
+    <div class="bh"><h2>${_("Séries par muscle")}</h2><a href="#settings" data-act="toMus" class="sm">${_("Objectifs")}</a></div>
     <div class="mg">${S.muscles.map(m=>`<div class="${st(m)}" title="${esc(m.name)} : ${fmt(v[m.id]||0)} / ${m.min}–${m.max}"><span>${esc(m.name)}</span><em><b>${fmt(v[m.id]||0)}</b></em></div>`).join("")}</div>
     <p class="legend" style="margin-top:8px"><span><b style="color:var(--acc)">${_("bleu")}</b> ${_("dans la cible")}</span><span><b style="color:var(--amb)">${_("ambre")}</b> ${_("en dessous")}</span><span><b style="color:var(--red)">${_("rouge")}</b> ${_("au-dessus")}</span></p>
   </section>`;
@@ -233,60 +233,110 @@ function libResHTML(){
   const mn=id=>{const m=S.muscles.find(x=>x.id===id);return m?esc(m.name):""};
   return `<div style="margin-top:6px">${hits.map(({e,i})=>`<button class="ex" data-act="libPick" data-n="${i}"><span><b>${esc(e.n)}</b><small>${[...e.p.map(mn),...e.s.map(x=>mn(x)&&mn(x)+" ½")].filter(Boolean).join(" · ")}${have.has(e.k)?" · already in your list":""}</small></span><span class="pill">${esc(e.eq)}</span></button>`).join("")}</div>`;
 }
+/* ---------- silhouette (dessin original, de face et de dos) ---------- */
+const BM_FRONT=[["trap","M46 40 Q53 36 58 38 L58 42 Q52 42 48 45 Z"],["epa","M36 42 Q44 39 48 45 Q44 52 39 57 Q33 52 36 42 Z"],["epl","M33 46 Q35 42 37 42 Q34 50 36 58 Q31 56 30 52 Q30 48 33 46 Z"],["pec","M49 45 Q55 42 59 44 L59 62 Q51 66 43 61 Q41 52 49 45 Z"],["bic","M31 59 Q37 57 40 60 Q41 72 37 82 Q31 82 29 74 Q28 64 31 59 Z"],["avb","M28 85 Q34 83 37 86 Q35 102 31 114 Q27 114 25 108 Q24 94 28 85 Z"],["obl","M43 64 Q47 66 50 67 L50 102 Q46 104 44 98 Q41 82 43 64 Z"],["abs","M51 66 L59 66 L59 106 Q54 106 51 102 Z"],["quad","M45 110 Q52 106 58 112 Q60 136 57 160 Q51 166 46 160 Q41 136 45 110 Z"],["add","M56 113 Q59 112 59.5 116 L59.5 140 Q58 142 57 140 Q58 126 56 113 Z"],["mol","M46 172 Q51 168 56 172 Q57 196 54 220 Q50 223 47 219 Q43 196 46 172 Z"]];
+const BM_BACK=[["trap","M48 40 Q54 36 59 37 L59 76 Q52 64 44 46 Z"],["epp","M36 42 Q44 39 47 46 Q43 53 38 57 Q32 51 36 42 Z"],["epl","M33 46 Q35 42 37 42 Q34 50 36 58 Q31 56 30 52 Q30 48 33 46 Z"],["dos","M45 55 Q52 62 59 78 L59 90 Q50 94 45 88 Q41 70 45 55 Z"],["tri","M30 59 Q36 57 40 60 Q41 72 37 82 Q31 82 29 74 Q28 64 30 59 Z"],["avb","M28 85 Q34 83 37 86 Q35 102 31 114 Q27 114 25 108 Q24 94 28 85 Z"],["lomb","M50 90 Q55 91 59 91 L59 104 Q53 104 49 100 Z"],["fes","M44 106 Q52 102 59 106 L59 124 Q51 130 45 124 Q42 114 44 106 Z"],["isc","M45 128 Q52 132 58 128 Q59 146 57 162 Q51 166 46 160 Q42 144 45 128 Z"],["mol","M45 172 Q51 168 57 172 Q59 190 55 206 Q50 210 46 204 Q42 188 45 172 Z"]];
+/* m : {id: 1 (principal) ou .5 (secondaire)} ; tap : muscles cliquables */
+function bodySVG(m,w,o={}){
+  const cls=id=>m[id]===1?"p":m[id]===.5?"s":"";
+  const half=(shapes,back)=>shapes.map(([id,d])=>`<path class="${cls(id)}" d="${d}"${o.tap?` data-act="bmTap" data-m="${id}"`:""}><title>${esc(mName(id))}</title></path>`).join("")+`<ellipse class="n" cx="28" cy="120" rx="4" ry="6"/><ellipse class="n" cx="51" cy="166" rx="5" ry="4"/><ellipse class="n" cx="51" cy="230" rx="5" ry="4"/>${back?`<path class="n" d="M47 208 L55 208 L54 224 L48 224 Z"/>`:""}`;
+  const fig=(shapes,back,tx,lab)=>{const hh=half(shapes,back);return `<g transform="translate(${tx},0)"><circle class="n" cx="60" cy="19" r="10"/><rect class="n" x="55" y="27" width="10" height="11"/><g>${hh}</g><g transform="translate(120,0) scale(-1,1)">${hh}</g>${o.labels?`<text x="60" y="248" text-anchor="middle">${lab}</text>`:""}</g>`};
+  const p=Object.keys(m).filter(k=>m[k]===1).map(mName),s=Object.keys(m).filter(k=>m[k]===.5).map(mName);
+  const lab=o.tap?"Body map: tap a muscle":`Muscles worked. Primary: ${p.join(", ")||"none"}${s.length?". Secondary: "+s.join(", "):""}`;
+  return `<svg class="bm${o.tap?" tap":""}" width="${w}" height="${Math.round(w*(o.labels?252:236)/260)}" viewBox="0 0 260 ${o.labels?252:236}" role="img" aria-label="${esc(lab)}">${fig(BM_FRONT,false,0,"Front")}${fig(BM_BACK,true,140,"Back")}</svg>`;
+}
+
+const GEAR=`<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>`;
+const BACK=`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>`;
+let detId=null,fM=null,setTab="mus";
+const backLink=(act,label)=>`<button class="ghost" data-act="${act}" style="padding:0 6px 0 0;display:inline-flex;align-items:center;gap:2px;min-height:40px">${BACK}${label}</button>`;
+const legend=`<p class="legend" style="justify-content:center"><span><i class="lg p"></i>primary</span><span><i class="lg s"></i>secondary · ½ set</span></p>`;
+
+function exForm(){
+  return `<div class="row" style="justify-content:space-between">${backLink("cancelEx",draft.id?"Back":"Exercises")}<button class="pri" data-act="saveEx">${draft.id?"Save":"Add exercise"}</button></div>
+  <h1 style="font-size:26px">${draft.id?"Edit exercise":"New exercise"}</h1>
+  ${!draft.id?`<section class="blk"><label class="lbl" for="libQ" style="margin-top:0">Find it in the exercise library</label>
+  <label class="search" style="background:var(--bg)">${SEARCH}<input id="libQ" type="search" value="${esc(libQ)}" placeholder="e.g. hip thrust, leg press…" autocomplete="off"></label>
+  <div id="libRes">${libResHTML()}</div>
+  <p class="note" style="margin-top:6px">${LIB.length} exercises from Free Exercise DB (public domain). Picking one fills in the name, muscles and a suggested rest.</p></section>`:""}
+  <section class="blk">
+  <label class="lbl" for="exName" style="margin-top:0">Exercise name</label>
+  <input id="exName" value="${esc(draft.name)}" placeholder="e.g. Incline dumbbell press" autocomplete="off">
+  <span class="lbl">Muscles worked</span>
+  <p class="note" style="text-align:center;margin-bottom:6px">Tap a muscle: once <b style="color:var(--acc)">primary</b>, twice <b style="color:var(--acc)">secondary</b>, three times off</p>
+  <div style="display:flex;justify-content:center" id="bmForm">${bodySVG(draft.m,320,{tap:true,labels:true})}</div>
+  <div class="chips" id="chipsForm" style="margin-top:10px">${chipsHTML()}</div>
+  <span class="lbl">Rest between sets</span>
+  <div class="row"><span class="step bstep"><button data-act="dRest" data-d="-15" aria-label="Minus 15 seconds">−</button><output id="restOut">${mmss(draft.rest)}</output><button data-act="dRest" data-d="15" aria-label="Plus 15 seconds">+</button></span><span class="mute sm">starts after each completed set</span></div>
+  <p class="note" id="exErr" role="alert" style="margin-top:8px"></p>
+  </section>
+  ${draft.id?`<button class="ghost" data-act="delEx" data-id="${esc(draft.id)}" style="color:var(--red);align-self:flex-start">Delete this exercise</button>`:""}`;
+}
+/* puces : alternative au toucher sur la silhouette (et résumé) */
+function chipsHTML(){return S.muscles.map(m=>{const c=draft.m[m.id];return `<button class="chip ${c===1?"p":c===.5?"s":""}" data-act="cyc" data-m="${esc(m.id)}" aria-pressed="${!!c}">${esc(m.name)}${c?`<em>${c===1?"primary":"secondary"}</em>`:""}</button>`}).join("")}
+
+function exDetail(e){
+  const p=Object.keys(e.m).filter(k=>e.m[k]===1).map(mName),s=Object.keys(e.m).filter(k=>e.m[k]===.5).map(mName);
+  const ins=S.sessions.filter(x=>x.items.some(i=>i.ex===e.id));
+  return `<div class="row" style="justify-content:space-between">${backLink("detBack","Exercises")}<button data-act="editEx" data-id="${esc(e.id)}">Edit</button></div>
+  <div><h1 style="font-size:28px">${esc(e.name)}</h1>
+  <div class="row" style="gap:6px;margin-top:8px">${e.eq?`<span class="pill" style="background:var(--blk)">${esc(e.eq)}</span>`:""}<span class="pill" style="background:var(--blk)">Rest ${mmss(e.rest)}</span></div></div>
+  <section class="blk" style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 8px 10px">${bodySVG(e.m,330,{labels:true})}${legend}</section>
+  <section class="blk" style="padding:2px 14px">
+    <div class="kv"><span>Primary</span><b>${esc(p.join(", ")||"—")}</b></div>
+    <div class="kv"><span>Secondary</span><b>${esc(s.join(", ")||"—")}</b></div>
+    <div class="kv"><span>In your sessions</span><b>${ins.length?ins.map(x=>esc(x.name)).join(", "):"none yet"}</b></div>
+  </section>
+  ${S.sessions.length?`<select data-act="addTo" data-id="${esc(e.id)}" aria-label="Add ${esc(e.name)} to a session" class="addto"><option value="">+ Add to a session (3 sets)</option>${S.sessions.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")}</select>`:""}`;
+}
+
 function vLib(){
-  const seg=`<div class="seg" role="tablist"><button role="tab" aria-selected="${libTab==="ex"}" data-act="lib" data-t="ex">${_("Exercices")}</button><button role="tab" aria-selected="${libTab==="mus"}" data-act="lib" data-t="mus">${_("Muscles")}</button><button role="tab" aria-selected="${libTab==="sv"}" data-act="lib" data-t="sv">${_("Sauvegarde")}</button></div>`;
-  let h=ph(_("Exercices"))+seg;
-  if(libTab==="ex"){
-    if(showForm){
-      h+=`<section class="blk">
-      <h2 style="font-family:'Space Grotesk';font-size:20px">${draft.id?_("Modifier l'exercice"):_("Nouvel exercice")}</h2>
-      ${!draft.id?`<label class="lbl" for="libQ">Find it in the exercise library</label>
-      <label class="search" style="background:var(--bg)">${SEARCH}<input id="libQ" type="search" value="${esc(libQ)}" placeholder="e.g. hip thrust, leg press…" autocomplete="off"></label>
-      <div id="libRes">${libResHTML()}</div>
-      <p class="note" style="margin-top:6px">${LIB.length} exercises from Free Exercise DB (public domain). Picking one fills in the name, muscles and a suggested rest; you can still change them.</p>`:""}
-      <label class="lbl" for="exName">${_("Nom de l'exercice")}</label>
-      <input id="exName" value="${esc(draft.name)}" placeholder="${_("Ex. Développé incliné haltères")}" autocomplete="off">
-      <span class="lbl">${_("Muscles sollicités")}</span>
-      <p class="legend" style="margin:0 0 8px"><span>${_("1 touche : principal (1 série)")}</span><span>${_("2 touches : secondaire (0,5)")}</span><span>${_("3 touches : retiré")}</span></p>
-      <div class="chips">${S.muscles.map(m=>{const c=draft.m[m.id];return `<button class="chip ${c===1?"p":c===.5?"s":""}" data-act="cyc" data-m="${esc(m.id)}" aria-pressed="${!!c}">${esc(m.name)}${c?`<em>${c===1?_("principal"):_("secondaire")}</em>`:""}</button>`}).join("")}</div>
-      <span class="lbl">${_("Repos entre les séries")}</span>
-      <div class="row"><span class="step bstep"><button data-act="dRest" data-d="-15" aria-label="${_("Moins 15 secondes")}">−</button><output id="restOut">${mmss(draft.rest)}</output><button data-act="dRest" data-d="15" aria-label="${_("Plus 15 secondes")}">+</button></span><span class="mute sm">${_("lancé automatiquement après chaque série validée")}</span></div>
-      <div class="row" style="margin-top:16px"><button class="pri" data-act="saveEx">${draft.id?_("Enregistrer"):_("Ajouter l'exercice")}</button><button data-act="cancelEx">${_("Annuler")}</button>${draft.id?`<button class="ghost" data-act="delEx" data-id="${esc(draft.id)}" style="color:var(--red);margin-left:auto">${_("Supprimer")}</button>`:""}</div>
-      <p class="note" id="exErr" role="alert" style="margin-top:8px"></p>
-      </section>`;
-      return h;
-    }
-    const used=new Set(S.sessions.flatMap(s=>s.items.map(i=>i.ex)));
-    const inG=(e,g)=>Object.entries(e.m).some(([m,c])=>c===1&&GROUPS[g].includes(m));
-    const list=S.ex.filter(e=>e.name.toLowerCase().includes(q.toLowerCase())&&(flt==="all"||(flt==="unused"?!used.has(e.id):inG(e,flt)))).sort((a,b)=>a.name.localeCompare(b.name,LANG));
-    const F=[["all","Tous"],["haut","Haut"],["bas","Bas"],["gain","Gainage"],["unused","Inutilisés"]];
-    h+=`<label class="search">${SEARCH}<input id="q" type="search" value="${esc(q)}" placeholder="${esc(_("Rechercher parmi {n} exercices",{n:S.ex.length}))}" aria-label="${_("Rechercher")}"></label>
-    <div class="fl">${F.map(([k,l])=>`<button data-act="flt" data-f="${k}" aria-pressed="${flt===k}">${_(l)}</button>`).join("")}</div>
-    ${S.sample?`<p class="note">${_("Exemples pour démarrer : modifie-les librement ou vide tout dans Sauvegarde.")}</p>`:""}
-    <section class="blk" style="padding:0 14px">${list.map(e=>`<button class="ex" data-act="editEx" data-id="${esc(e.id)}" aria-label="${esc(_("Modifier {e}",{e:e.name}))}"><span><b>${esc(e.name)}</b><small>${musShort(e)||_("aucun muscle")}</small></span><span class="pill">${mmss(e.rest)}</span></button>`).join("")||`<p class="empty">${S.ex.length?_("Aucun résultat."):_("Ta base est vide : ajoute ton premier exercice.")}</p>`}</section>
-    <button class="fab" data-act="newEx" aria-label="${_("Nouvel exercice")}">${PLUS}</button>`;
-  }else if(libTab==="mus"){
-    h+=`<p class="note">${_("Fourchette de séries visée par semaine pour chaque muscle.")}</p>
+  if(showForm)return exForm();
+  const de=detId&&exOf(detId);if(de)return exDetail(de);
+  detId=null;
+  const used=new Set(S.sessions.flatMap(s=>s.items.map(i=>i.ex)));
+  let list=S.ex.filter(e=>e.name.toLowerCase().includes(q.toLowerCase())&&(flt!=="unused"||!used.has(e.id))&&(!fM||e.m[fM]));
+  list.sort((a,b)=>fM?(b.m[fM]-a.m[fM])||a.name.localeCompare(b.name,LANG):a.name.localeCompare(b.name,LANG));
+  const sel=fM?{[fM]:1}:{};
+  return `${ph("Exercises")}
+  <label class="search">${SEARCH}<input id="q" type="search" value="${esc(q)}" placeholder="Search ${S.ex.length} exercises" aria-label="Search"></label>
+  <section class="blk" style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 8px 8px">
+    ${bodySVG(sel,230,{tap:true,labels:true})}
+    <p class="note">${fM?`Showing exercises for <b style="color:var(--ink)">${esc(mName(fM))}</b>`:"Tap a muscle on the body to filter the list"}</p>
+  </section>
+  <div class="fl"><button data-act="fM" data-m="" aria-pressed="${!fM&&flt==="all"}">All</button>${fM?`<button data-act="fM" data-m="" aria-pressed="true">${esc(mName(fM))} ×</button>`:""}<select data-act="fMsel" aria-label="Filter by muscle" class="fsel"><option value="">Muscle…</option>${S.muscles.map(m=>`<option value="${esc(m.id)}"${m.id===fM?" selected":""}>${esc(m.name)}</option>`).join("")}</select><button data-act="flt" data-f="${flt==="unused"?"all":"unused"}" aria-pressed="${flt==="unused"}">Unused</button></div>
+  ${S.sample?`<p class="note">Sample data to get started: edit freely, or clear everything in Settings › Backup.</p>`:""}
+  <section class="blk" style="padding:0 12px">${list.map(e=>`<button class="exm" data-act="det" data-id="${esc(e.id)}" aria-label="${esc(e.name)}: ${esc(musShort(e).replace(/ ½/g," (secondary)"))}"><span class="mini">${bodySVG(e.m,60)}</span><span><b>${esc(e.name)}</b><small>${musShort(e)||"no muscles"}</small></span>${fM?`<span class="role ${e.m[fM]===1?"p":"s"}">${e.m[fM]===1?"primary":"secondary"}</span>`:`<span class="pill">${mmss(e.rest)}</span>`}</button>`).join("")||`<p class="empty">${S.ex.length?"No results.":"Your library is empty: add your first exercise."}</p>`}</section>
+  <div style="height:56px" aria-hidden="true"></div>
+  <button class="fab" data-act="newEx" aria-label="New exercise">${PLUS}</button>`;
+}
+
+function vSettings(){
+  const seg=`<div class="seg" role="tablist"><button role="tab" aria-selected="${setTab==="mus"}" data-act="setTab" data-t="mus">Muscles &amp; targets</button><button role="tab" aria-selected="${setTab==="sv"}" data-act="setTab" data-t="sv">Backup</button></div>`;
+  let h=`<div>${backLink("setBack","Back")}</div>${ph("Settings","",true)}${seg}`;
+  if(setTab==="mus"){
+    h+=`<p class="note">Target range of weekly sets for each muscle.</p>
     <section class="blk" style="padding:4px 14px">
-    <div class="mt" style="min-height:32px"><span class="mute sm">${_("Muscle")}</span><span class="mute sm" style="text-align:center">${_("Min")}</span><span class="mute sm" style="text-align:center">${_("Max")}</span><span></span></div>
-    ${S.muscles.map((m,i)=>`<div class="mt"><span>${esc(m.name)}</span><input type="number" inputmode="numeric" min="0" value="${m.min}" data-act="tgt" data-i="${i}" data-k="min" aria-label="${esc(_("Minimum {e}",{e:m.name}))}"><input type="number" inputmode="numeric" min="0" value="${m.max}" data-act="tgt" data-i="${i}" data-k="max" aria-label="${esc(_("Maximum {e}",{e:m.name}))}">${m.custom?`<button class="x" data-act="delM" data-i="${i}" aria-label="${esc(_("Supprimer {e}",{e:m.name}))}">×</button>`:"<span></span>"}</div>`).join("")}
+    <div class="mt" style="min-height:32px"><span class="mute sm">Muscle</span><span class="mute sm" style="text-align:center">Min</span><span class="mute sm" style="text-align:center">Max</span><span></span></div>
+    ${S.muscles.map((m,i)=>`<div class="mt"><span>${esc(m.name)}</span><input type="number" inputmode="numeric" min="0" value="${m.min}" data-act="tgt" data-i="${i}" data-k="min" aria-label="${esc("Minimum "+m.name)}"><input type="number" inputmode="numeric" min="0" value="${m.max}" data-act="tgt" data-i="${i}" data-k="max" aria-label="${esc("Maximum "+m.name)}">${m.custom?`<button class="x" data-act="delM" data-i="${i}" aria-label="${esc("Delete "+m.name)}">×</button>`:"<span></span>"}</div>`).join("")}
     </section>
-    <div class="row"><input id="newM" placeholder="${_("Ajouter un muscle, ex. Grand dentelé")}" style="flex:1 1 180px"><button data-act="addM">${_("Ajouter")}</button></div>`;
+    <div class="row"><input id="newM" placeholder="Add a muscle, e.g. Serratus" style="flex:1 1 180px"><button data-act="addM">Add</button></div>
+    <p class="note">Custom muscles don't appear on the body map; pick them with the buttons under it.</p>`;
   }else{
-    h+=`<section class="blk"><div class="bh"><h2>${_("Sauvegarde")}</h2></div><p class="note" id="stat">${STAT[curStat]}</p></section>
-    <section class="blk"><div class="bh"><h2>${_("Exporter")}</h2></div>
-      <p class="note">${PWA?_("Fais une sauvegarde de temps en temps : si tu effaces les données de Chrome ou désinstalles l'appli, ta base est perdue."):_("Garde une copie de ta base (notes, mail…) pour la restaurer ou la transférer.")}</p>
+    h+=`<section class="blk"><div class="bh"><h2>Backup</h2></div><p class="note" id="stat">${STAT[curStat]}</p></section>
+    <section class="blk"><div class="bh"><h2>Export</h2></div>
+      <p class="note">${PWA?"Back up now and then: if you clear Chrome's data or uninstall the app, your data is lost.":"Keep a copy of your data to restore or move it."}</p>
       <textarea id="exp" rows="3" readonly style="margin-top:10px;font-size:13px">${esc(JSON.stringify(S))}</textarea>
-      <div class="row" style="margin-top:8px">${PWA?`<button class="pri" data-act="dl">${_("Télécharger le fichier")}</button>`:""}<button class="${PWA?"":"pri"}" data-act="copy">${_("Copier")}</button><span class="mute sm" id="cpMsg"></span></div>
+      <div class="row" style="margin-top:8px">${PWA?`<button class="pri" data-act="dl">Download file</button>`:""}<button class="${PWA?"":"pri"}" data-act="copy">Copy</button><span class="mute sm" id="cpMsg"></span></div>
     </section>
-    <section class="blk"><div class="bh"><h2>${_("Importer")}</h2></div>
-      <p class="note">${_("Colle un export ou choisis un fichier .json. Tes données actuelles seront remplacées (annulable).")}</p>
+    <section class="blk"><div class="bh"><h2>Import</h2></div>
+      <p class="note">Paste an export or pick a .json file. Your current data will be replaced (you can undo).</p>
       <input id="impF" type="file" accept=".json,.txt,application/json" style="margin-top:10px">
-      <textarea id="imp" rows="3" placeholder="${_("Colle ici le texte exporté")}" style="margin-top:8px;font-size:13px"></textarea>
-      <div class="row" style="margin-top:8px"><button class="pri" data-act="imp">${_("Importer")}</button><span class="mute sm" id="impMsg" role="alert"></span></div>
+      <textarea id="imp" rows="3" placeholder="Paste the exported text here" style="margin-top:8px;font-size:13px"></textarea>
+      <div class="row" style="margin-top:8px"><button class="pri" data-act="imp">Import</button><span class="mute sm" id="impMsg" role="alert"></span></div>
     </section>
-    <section class="blk"><div class="bh"><h2>${_("Repartir de zéro")}</h2></div>
-      <div class="row"><button data-act="wipe" style="color:var(--red)">${_("Tout effacer")}</button><button data-act="demo">${_("Recharger les exemples")}</button></div>
+    <section class="blk"><div class="bh"><h2>Start over</h2></div>
+      <div class="row"><button data-act="wipe" style="color:var(--red)">Clear everything</button><button data-act="demo">Reload samples</button></div>
     </section>`;
   }
   return h;
@@ -414,8 +464,8 @@ function vTrain(){
   h+=`<div class="row" style="justify-content:space-between">${us.length>1?`<button class="${liveRe?"pri":"ghost"}" data-act="liveRe" aria-pressed="${liveRe}">${liveRe?_("Terminé"):_("Réorganiser")}</button>`:"<span></span>"}<button data-act="end" style="${endArm?"background:var(--red);color:#fff;border-color:var(--red)":""}">${endArm?_("Confirmer ?"):_("Terminer la séance")}</button></div>`;
   return h;
 }
-const VIEWS={semaine:vWk,seances:vSe,entrainement:vTrain,exercices:vLib};
-function tab(){const h=location.hash.slice(1);if(h==="donnees"){libTab="sv";return"exercices"}return VIEWS[h]?h:(S.live?"entrainement":"semaine")}
+const VIEWS={semaine:vWk,seances:vSe,entrainement:vTrain,exercices:vLib,settings:vSettings};let prevTab="exercices";
+function tab(){const h=location.hash.slice(1);if(h==="donnees"){setTab="sv";return"settings"}return VIEWS[h]?h:(S.live?"entrainement":"semaine")}
 function render(){
   applyTheme();
   const t=tab();
@@ -500,21 +550,28 @@ document.body.addEventListener("click",ev=>{
   if(b.tagName==="A"&&a!=="toMus")ev.preventDefault();
   if(a==="theme"){S.theme=effTheme()==="dark"?"light":"dark";save();render()}
   else if(a==="day"){selDay=+b.dataset.d;render()}
-  else if(a==="cyc"){const m=b.dataset.m,c=draft.m[m];if(!c)draft.m[m]=1;else if(c===1)draft.m[m]=.5;else delete draft.m[m];draft.name=$("exName").value;render()}
+  else if(a==="cyc"){const m=b.dataset.m,c=draft.m[m];if(!c)draft.m[m]=1;else if(c===1)draft.m[m]=.5;else delete draft.m[m];$("bmForm").innerHTML=bodySVG(draft.m,320,{tap:true,labels:true});$("chipsForm").innerHTML=chipsHTML();const nb=document.querySelector(`#chipsForm [data-m="${m}"]`);if(nb)nb.focus()}
   else if(a==="dRest"){draft.rest=clamp(draft.rest+(+b.dataset.d),0,600);$("restOut").textContent=mmss(draft.rest)}
   else if(a==="newEx"){draft={id:null,name:"",m:{},rest:REST0};libQ="";showForm=true;render();scrollTo({top:0});$("exName").focus()}
   else if(a==="saveEx"){const name=$("exName").value.trim();const err=$("exErr");
     if(!name){err.textContent=_("Donne un nom à l'exercice.");return}
     if(!Object.keys(draft.m).length){err.textContent=_("Choisis au moins un muscle.");return}
     if(S.ex.some(e=>e.id!==draft.id&&e.name.toLowerCase()===name.toLowerCase())){err.textContent=_("Cet exercice existe déjà.");return}
-    commit(()=>{if(draft.id){const e=exOf(draft.id);e.name=name;e.m={...draft.m};e.rest=draft.rest}else{S.ex.push({id:uid(),name,m:{...draft.m},rest:draft.rest});S.sample=false}draft={id:null,name:"",m:{},rest:REST0};showForm=false})}
+    commit(()=>{if(draft.id){const e=exOf(draft.id);e.name=name;e.m={...draft.m};e.rest=draft.rest}else{S.ex.push({id:uid(),name,m:{...draft.m},rest:draft.rest,...(draft.eq?{eq:draft.eq}:{})});S.sample=false}draft={id:null,name:"",m:{},rest:REST0};showForm=false})}
   else if(a==="cancelEx"){draft={id:null,name:"",m:{},rest:REST0};libQ="";showForm=false;render()}
-  else if(a==="libPick"){const e=LIB[+b.dataset.n],ids=new Set(S.muscles.map(m=>m.id));const m={};e.s.forEach(x=>{if(ids.has(x))m[x]=.5});e.p.forEach(x=>{if(ids.has(x))m[x]=1});draft.name=e.n;draft.m=m;draft.rest=e.c?120:75;libQ="";render();const f=$("exName");if(f){f.focus({preventScroll:true});f.scrollIntoView({block:"center"})}}
-  else if(a==="editEx"){const e=exOf(b.dataset.id);draft={id:e.id,name:e.name,m:{...e.m},rest:e.rest};showForm=true;render();scrollTo({top:0})}
-  else if(a==="delEx"){const e=exOf(b.dataset.id);commit(()=>{S.ex=S.ex.filter(x=>x.id!==e.id);for(const se of S.sessions){for(let k=se.items.length-1;k>=0;k--)if(se.items[k].ex===e.id)removeItem(se,k)}draft={id:null,name:"",m:{},rest:REST0};showForm=false},_("« {e} » supprimé",{e:e.name}))}
+  else if(a==="libPick"){const e=LIB[+b.dataset.n],ids=new Set(S.muscles.map(m=>m.id));const m={};e.s.forEach(x=>{if(ids.has(x))m[x]=.5});e.p.forEach(x=>{if(ids.has(x))m[x]=1});draft.name=e.n;draft.m=m;draft.rest=e.c?120:75;draft.eq=e.eq;libQ="";render();const f=$("exName");if(f){f.focus({preventScroll:true});f.scrollIntoView({block:"center"})}}
+  else if(a==="editEx"){const e=exOf(b.dataset.id);draft={id:e.id,name:e.name,m:{...e.m},rest:e.rest,eq:e.eq};showForm=true;render();scrollTo({top:0})}
+  else if(a==="delEx"){const e=exOf(b.dataset.id);detId=null;commit(()=>{S.ex=S.ex.filter(x=>x.id!==e.id);for(const se of S.sessions){for(let k=se.items.length-1;k>=0;k--)if(se.items[k].ex===e.id)removeItem(se,k)}draft={id:null,name:"",m:{},rest:REST0};showForm=false},_("« {e} » supprimé",{e:e.name}))}
   else if(a==="lib"){libTab=b.dataset.t;showForm=false;render()}
   else if(a==="flt"){flt=b.dataset.f;render()}
-  else if(a==="toMus"){libTab="mus";showForm=false}
+  else if(a==="toMus"){setTab="mus";prevTab="semaine"}
+  else if(a==="gear"){prevTab=tab();setTab=setTab||"mus";location.hash="#settings"}
+  else if(a==="setBack"){location.hash="#"+(prevTab&&prevTab!=="settings"?prevTab:"exercices")}
+  else if(a==="setTab"){setTab=b.dataset.t;render()}
+  else if(a==="det"){detId=b.dataset.id;render();scrollTo({top:0})}
+  else if(a==="detBack"){detId=null;render()}
+  else if(a==="fM"){fM=b.dataset.m||null;if(!fM)flt="all";render()}
+  else if(a==="bmTap"){const m=b.dataset.m;if(showForm){const c=draft.m[m];if(!c)draft.m[m]=1;else if(c===1)draft.m[m]=.5;else delete draft.m[m];$("bmForm").innerHTML=bodySVG(draft.m,320,{tap:true,labels:true});$("chipsForm").innerHTML=chipsHTML()}else{fM=fM===m?null:m;render()}}
   else if(a==="pick"){cur=b.dataset.id;gOpen=null;showAdd=false;seAll=false;render()}
   else if(a==="newSe"){const n={id:uid(),name:_("Séance {n}",{n:S.sessions.length+1}),items:[]};showAdd=true;commit(()=>S.sessions.push(n));cur=n.id;render();const f=$("seName");f.focus();f.select()}
   else if(a==="showAdd"){showAdd=true;render();const f=$("addEx");if(f)f.focus()}
@@ -571,6 +628,8 @@ const app=$("app");
 app.addEventListener("change",ev=>{
   const t=ev.target,a=t.dataset.act,s=sesOf(cur);
   if(t.id==="seName"&&s){const v=t.value.trim()||s.name;commit(()=>s.name=v)}
+  else if(a==="fMsel"){fM=t.value||null;render()}
+  else if(a==="addTo"&&t.value){const se=sesOf(t.value),id=t.dataset.id;if(se){commit(()=>{se.items.push({ex:id,sets:3});syncGroups(se)},`Added to ${se.name}`)}}
   else if(a==="dayAdd"&&t.value){const d=+t.dataset.d,id=t.value;commit(()=>S.week[d].push(id))}
   else if(a==="tgt"){const m=S.muscles[+t.dataset.i];const n=Math.max(0,Math.round(+t.value)||0);commit(()=>{m[t.dataset.k]=n;if(m.min>m.max){if(t.dataset.k==="min")m.max=m.min;else m.min=m.max}})}
   else if(t.id==="impF"&&t.files[0]){t.files[0].text().then(x=>{$("imp").value=x;$("impMsg").textContent=_("Fichier chargé : touche Importer.")})}
@@ -588,7 +647,7 @@ app.addEventListener("keydown",ev=>{
   else if(t.id==="newM"){ev.preventDefault();app.querySelector('[data-act="addM"]').click()}
   else if(t.id==="seName"){t.blur()}
 });
-addEventListener("hashchange",()=>{showForm=false;render();scrollTo({top:0})});
+addEventListener("hashchange",()=>{showForm=false;detId=null;render();scrollTo({top:0})});
 render();
 if(S.live)wake();
 }

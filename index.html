@@ -18,6 +18,7 @@
    PICTURE: la bande des 7 jours et la grille des muscles ; en séance, les pastilles de séries.
    COLOUR and TYPE: gris clair / blanc / bleu, ambre pour « en dessous », rouge pour « au-dessus » ; Space Grotesk + Inter.
    LAYOUT: une colonne, barre d'icônes fixe en bas, bouton clair/sombre discret en haut à droite. */
+:root{--acc2:light-dark(#9dbcf0,#3d6db3);--bmn:light-dark(#e3e6ea,#2b2f35)}
 :root{color-scheme:light dark;--bg:light-dark(#f4f5f7,#101113);--blk:light-dark(#fff,#1a1c20);--ink:light-dark(#15171a,#eef0f2);--mute:light-dark(#5d636b,#a3a9b1);--faint:light-dark(#8a8f96,#7d838b);--line:light-dark(#eceef1,#272a2f);--ctl:light-dark(#e8eaee,#24272c);--acc:light-dark(#1d5bb8,#7aaaf5);--onacc:light-dark(#fff,#0d1420);--amb:light-dark(#946000,#f1bf3a);--red:light-dark(#c4291f,#ff7a6e);--grn:light-dark(#17844a,#46cf83)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 :root[data-mode=light]{color-scheme:light}:root[data-mode=dark]{color-scheme:dark}
@@ -81,6 +82,19 @@ a{color:var(--acc)}
 <main id="app"></main>
 
 <style>
+.bm path,.bm .n{fill:var(--bmn);stroke:var(--blk);stroke-width:1.2;stroke-linejoin:round}
+.bm path.p{fill:var(--acc)}.bm path.s{fill:var(--acc2)}
+.bm text{font-size:9px;fill:var(--faint);font-family:Inter,sans-serif}
+.bm.tap path[data-m]{cursor:pointer}.bm.tap path[data-m]:hover{opacity:.75}
+.exm{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;min-height:72px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;padding:4px 0;text-align:left;font-weight:400}
+.exm:last-child{border-bottom:0}
+.exm b{display:block;font-size:15px;font-weight:500;line-height:1.25}.exm small{font-size:12px;color:var(--mute)}
+.mini{background:var(--bg);border-radius:10px;display:flex;justify-content:center;padding:3px 0}
+.role{font-size:12px;font-weight:600;border-radius:999px;padding:2px 9px;white-space:nowrap}.role.p{background:var(--acc);color:var(--onacc)}.role.s{background:var(--acc2);color:light-dark(#163f80,#eaf1fc)}
+.kv{display:flex;justify-content:space-between;gap:12px;min-height:44px;align-items:center;border-bottom:1px solid var(--line);font-size:14px}.kv:last-child{border-bottom:0}.kv span{color:var(--mute);flex:none}.kv b{font-weight:600;text-align:right}
+.lg{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}.lg.p{background:var(--acc)}.lg.s{background:var(--acc2)}
+.fsel{width:auto;min-height:34px;border-radius:999px;font-size:13px;padding:0 10px;flex:none;background:var(--blk)}
+.addto{background:var(--acc);color:var(--onacc);border:0;font-weight:600;min-height:50px;border-radius:14px;padding:0 14px}
 /* Semaine */
 .wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 .wk button{border:0;background:none;padding:0;min-height:0;display:flex;flex-direction:column;align-items:center;gap:6px;font-weight:400}
